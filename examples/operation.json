@@ -1,0 +1,9 @@
+{
+  "command": "change-access",
+  "payload": {
+    "id": "intake-inspection",
+    "access": "public",
+    "expected_version": 5
+  },
+  "expected_generation": 1
+}
