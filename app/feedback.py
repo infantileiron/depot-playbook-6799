@@ -7,11 +7,11 @@ from app.jsoncodec import dump, load, text
 EVENTS = {"opened", "selected", "completed", "rejected"}
 
 
-def expose(db, actor, generation, result):
+def expose(db, actor, role, generation, result, query):
     impression = uuid4().hex
     ids = list(dict.fromkeys(item["id"] for item in result["items"]))
-    db.execute("INSERT INTO impressions(id,actor,generation,ids) VALUES (?,?,?,?)",
-               (impression, actor, generation, dump(ids)))
+    db.execute("INSERT INTO impressions(id,actor,generation,ids,query,role) VALUES (?,?,?,?,?,?)",
+               (impression, actor, generation, dump(ids), dump(query), role))
     return impression
 
 

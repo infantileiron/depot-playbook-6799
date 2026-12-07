@@ -27,7 +27,18 @@ class Store:
                 for statement in SCHEMA.split(";"):
                     if statement.strip():
                         db.execute(statement)
+                self._migrate(db, version)
                 db.execute(f"PRAGMA user_version={VERSION}")
+
+    def _migrate(self, db, version):
+        # Older libraries already created the tables; add columns that earlier
+        # releases lacked instead of dropping observed feedback.
+        if version == 1:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(impressions)")}
+            if "query" not in columns:
+                db.execute("ALTER TABLE impressions ADD COLUMN query TEXT")
+            if "role" not in columns:
+                db.execute("ALTER TABLE impressions ADD COLUMN role TEXT")
 
     @contextmanager
     def transaction(self, write=False, prepare=False):

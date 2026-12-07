@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -67,6 +67,8 @@ CREATE TABLE IF NOT EXISTS impressions (
     actor TEXT NOT NULL,
     generation INTEGER NOT NULL,
     ids TEXT NOT NULL,
+    query TEXT,
+    role TEXT,
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS responses (

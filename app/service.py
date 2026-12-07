@@ -48,7 +48,8 @@ class CatalogService:
         with self.store.transaction(write=observe) as db:
             result = live_search(db, query, actor)
             if observe:
-                result["impression_id"] = feedback.expose(db, actor.name, result["generation"], result)
+                result["impression_id"] = feedback.expose(
+                    db, actor.name, actor.role, result["generation"], result, object_value(query, "query"))
             return result
 
     def preview(self, actor, payload):

@@ -55,10 +55,20 @@ def operate(db, actor, command, payload, expected):
     if events or revision != current["revision"]:
         # Validate supported query shapes before atomic mutation publication.
         from app.domain.contracts import DEMOS
-        updated = [row[2] for row in rows_at_head(db)]
+        from app import gate
+        head = rows_at_head(db)
+        updated = [row[2] for row in head]
         policy = get(db, revision)
         for query, _ in DEMOS:
             execute(query, updated, policy, context_for(actor, current, query))
+        # A business operation must not smuggle a ranking past the release gate:
+        # the same completed-answer replay blocks an automatic publication too.
+        feedback = gate.review(db, head, policy, revision, current["generation"])
+        if feedback["holding_cases"]:
+            raise Conflict("Completed answer dropped out of first place", details={
+                "feedback_gate": feedback,
+                "message": "原先办成且排首位的段落已掉出首位；撤回段落已豁免，其余须重新核对后再上线",
+            })
         current = publish(db, revision, expected, actor.name)
     response = object_value(result.get("response", {}), "operation response")
     dump(response)

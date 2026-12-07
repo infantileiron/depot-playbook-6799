@@ -13,3 +13,18 @@
 可观察查询把命中结果挂到当时的 generation。回执只接受实际曝光的条目及同一身份，重复事件计一次。
 
 如果导入草稿或回滚后的在线成员范围与输入不一致，业务操作返回版本冲突。发布员明确发布后，业务操作才会继续。
+
+## 办成反馈发布闸门
+
+带 `observe=true` 的检索会把当时的问句和提问角色随曝光留存。反馈事件为 `completed` 的曝光构成一条办成案例：发布前用同一句问句、同一角色在草稿快照上重放。
+
+- 重放后排在首位的仍是当时办成的段落，记为 `confirmed`；该段落已被撤回时记为 `exempt`（已撤回数据无法再发布，免查）。
+- 办成段落既未撤回又掉出首位时记为 `holds`，发布以 409 暂缓，并在 `details.feedback_gate.cases` 中以 `status: "holds"` 列出受影响案例。
+- `selected`、`opened` 等非办成反馈不进入闸门；早于问句留存功能的历史曝光计入 `skipped_legacy_cases`，不参与重放。
+
+`/v1/preview` 返回的 `feedback_gate` 带两个检查点字段：`feedback_high_water`（已核对反馈前缀的行水位）和 `feedback_checksum`（该前缀内办成案例的摘要）。发布有两种口径：
+
+- 不带检查点：按当前全部办成案例核对，响应 `feedback_gate.scope = "current"`。
+- 同时携带 `expected_feedback_high_water` 与 `expected_feedback_checksum`：只确认预检时的固定前缀，`scope = "explicit"`；检查点摘要不符返回 409。两个字段必须同时提供。
+
+反馈与发布并发时，写事务在 SQLite 上串行。预检之后到达的反馈落在已确认前缀之外，发布响应通过 `feedback_gate.pending`（`unreviewed_responses`、`unreviewed_completed`）如实标注，值班员可按已核对范围放行，或重新预检补查，不会把尚未复核的延期问答计为通过。阻断性闸门始终覆盖当前全部办成案例，显式放行也不能绕过 `holds`。

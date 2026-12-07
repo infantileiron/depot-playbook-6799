@@ -73,6 +73,44 @@ class HttpTests(CatalogCase):
         status, _, _ = self.request("GET", "/v1/audit?after=1&after=2", PUBLISH_TOKEN)
         self.assertEqual(status, 400)
 
+    def test_feedback_gate_checkpoint_flows_through_http(self):
+        query = {"text": "return"}
+        status, _, observed = self.request("POST", "/v1/search", VIEW_TOKEN,
+                                           {"query": query, "observe": True})
+        self.assertEqual(status, 200)
+        won = observed["items"][0]["id"]
+        status, _, _ = self.request("POST", "/v1/feedback", VIEW_TOKEN, {
+            "impression_id": observed["impression_id"], "item_id": won, "event": "completed"})
+        self.assertEqual(status, 200)
+        status, _, preview = self.request("POST", "/v1/preview", PUBLISH_TOKEN, {})
+        self.assertEqual(status, 200)
+        gate = preview["feedback_gate"]
+        self.assertEqual(gate["completed_cases"], 1)
+        self.assertEqual(gate["confirmed_cases"], 1)
+        status, _, published = self.request("POST", "/v1/publish", PUBLISH_TOKEN, {
+            "revision": 1, "expected_generation": self.generation,
+            "expected_feedback_high_water": gate["feedback_high_water"],
+            "expected_feedback_checksum": gate["feedback_checksum"],
+        }, {"Idempotency-Key": "scoped-publish"})
+        self.assertEqual(status, 200)
+        self.assertEqual(published["feedback_gate"]["scope"], "explicit")
+        self.assertEqual(published["feedback_gate"]["pending"]["unreviewed_completed"], 0)
+
+    def test_publish_rejects_mismatched_feedback_checksum(self):
+        observed = self.request("POST", "/v1/search", VIEW_TOKEN,
+                                {"query": {"text": "return"}, "observe": True})[2]
+        self.request("POST", "/v1/feedback", VIEW_TOKEN, {
+            "impression_id": observed["impression_id"],
+            "item_id": observed["items"][0]["id"], "event": "completed"})
+        gate = self.request("POST", "/v1/preview", PUBLISH_TOKEN, {})[2]["feedback_gate"]
+        status, _, body = self.request("POST", "/v1/publish", PUBLISH_TOKEN, {
+            "revision": 1, "expected_generation": self.generation,
+            "expected_feedback_high_water": gate["feedback_high_water"],
+            "expected_feedback_checksum": "0" * 64,
+        }, {"Idempotency-Key": "bad-checksum"})
+        self.assertEqual(status, 409)
+        self.assertIn("feedback_checksum", body["details"])
+
 
 class CliTests(CatalogCase):
     def run_cli(self, *args, input_json=None):

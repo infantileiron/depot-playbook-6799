@@ -84,6 +84,7 @@
       "name": "曝光、反馈与审计",
       "paths": [
         "app/feedback.py",
+        "app/gate.py",
         "app/journal.py",
         "app/observability.py"
       ],
@@ -93,7 +94,13 @@
         "tests/test_feedback.py::FeedbackAndRetryTests.test_feedback_attribution_survives_new_release",
         "tests/test_feedback.py::FeedbackAndRetryTests.test_retry_key_cannot_be_used_for_different_content",
         "tests/test_feedback.py::FeedbackAndRetryTests.test_concurrent_identical_retries_share_response_and_one_audit_event",
-        "tests/test_feedback.py::FeedbackAndRetryTests.test_concurrent_publish_only_one_wins_expected_generation"
+        "tests/test_feedback.py::FeedbackAndRetryTests.test_concurrent_publish_only_one_wins_expected_generation",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_completed_winner_dropping_to_second_holds_the_release",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_withdrawn_winner_is_exempt_and_release_proceeds",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_replay_uses_the_question_identity_from_exposure",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_late_completed_feedback_is_reported_as_unreviewed_under_scoped_release",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_scoped_release_rejects_a_wrong_checksum",
+        "tests/test_feedback_gate.py::FeedbackGateTests.test_concurrent_feedback_and_publish_never_reads_a_partial_scope"
       ]
     },
     {
@@ -156,6 +163,18 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "新排序让真实办成且排首位的段落掉出首位却仍被放行",
+      "test": "tests/test_feedback_gate.py::FeedbackGateTests.test_completed_winner_dropping_to_second_holds_the_release"
+    },
+    {
+      "risk": "已撤回段落被当成掉位失败而错误阻断发布",
+      "test": "tests/test_feedback_gate.py::FeedbackGateTests.test_withdrawn_winner_is_exempt_and_release_proceeds"
+    },
+    {
+      "risk": "预检后晚到的办成反馈被当成已复核范围通过",
+      "test": "tests/test_feedback_gate.py::FeedbackGateTests.test_late_completed_feedback_is_reported_as_unreviewed_under_scoped_release"
     }
   ]
 }
